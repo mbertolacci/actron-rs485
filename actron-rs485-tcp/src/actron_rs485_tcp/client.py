@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 
+from .commands import set_zone_mask_command, set_zone_on_command
 from .models import DecodedFrame, Frame
 from .protocol import FrameDecoder, decode_frame
 
@@ -55,6 +56,19 @@ class ActronTcpClient:
     async def decoded_frames(self) -> AsyncIterator[DecodedFrame]:
         async for frame in self.frames():
             yield decode_frame(frame)
+
+    async def write(self, data: bytes) -> None:
+        if self._writer is None:
+            await self.connect()
+        assert self._writer is not None
+        self._writer.write(data)
+        await self._writer.drain()
+
+    async def set_zone_mask(self, mask: int) -> None:
+        await self.write(set_zone_mask_command(mask))
+
+    async def set_zone_on(self, current_mask: int, zone: int, on: bool) -> None:
+        await self.write(set_zone_on_command(current_mask, zone, on))
 
     async def __aenter__(self) -> ActronTcpClient:
         await self.connect()

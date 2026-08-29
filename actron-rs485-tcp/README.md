@@ -23,3 +23,21 @@ PYTHONPATH=src python -m actron_rs485_tcp.cli --host 192.168.2.200 --port 4196
 ```
 
 The command prints one JSON object per decoded frame.
+
+## Writing
+
+Writing is intentionally low-level at this stage. The first verified write is
+the native zone on/off command:
+
+```python
+from actron_rs485_tcp import ActronTcpClient, set_zone_on_command
+
+current_mask = 0x23
+payload = set_zone_on_command(current_mask, zone=3, on=True)  # b"\\x3d\\x27"
+
+async with ActronTcpClient("192.168.2.200", 4196) as client:
+    await client.write(payload)
+```
+
+For real control loops, schedule writes during the quiet period between bus
+cycles. The initial manual test sent after an `E0` frame and a short delay.

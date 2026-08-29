@@ -1,5 +1,6 @@
 import unittest
 
+from actron_rs485_tcp.commands import set_zone_mask_command, set_zone_on_command, zones_to_mask
 from actron_rs485_tcp.protocol import FrameDecoder, decode_frame
 
 
@@ -15,6 +16,12 @@ CAPTURE_PREFIX = bytes.fromhex(
 
 
 class ProtocolTest(unittest.TestCase):
+    def test_zone_command_generation(self) -> None:
+        self.assertEqual(zones_to_mask((True, True, False, False, False, True, False, False)), 0x23)
+        self.assertEqual(set_zone_mask_command(0x27), bytes.fromhex("3d 27"))
+        self.assertEqual(set_zone_on_command(0x23, zone=3, on=True), bytes.fromhex("3d 27"))
+        self.assertEqual(set_zone_on_command(0x27, zone=3, on=False), bytes.fromhex("3d 23"))
+
     def test_decoder_splits_known_frames(self) -> None:
         decoder = FrameDecoder()
         frames = decoder.feed(CAPTURE_PREFIX)

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "actron-rs485-tcp"
+version = "0.1.0"
+description = "Async TCP reader and protocol decoder for ActronAir RS485 buses exposed through Ethernet serial bridges."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [
+  { name = "actron-rs485 contributors" },
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+
+[project.scripts]
+actron-rs485-tcp-capture = "actron_rs485_tcp.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/actron_rs485_tcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

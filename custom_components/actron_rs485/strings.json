@@ -1,0 +1,43 @@
+{
+  "title": "Actron RS485",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Actron RS485",
+        "description": "Connect through a TCP-to-RS485 bridge.",
+        "data": {
+          "name": "Name",
+          "host": "Host",
+          "port": "Port"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to connect",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This bridge is already configured"
+    }
+  },
+  "entity": {
+    "climate": {
+      "main": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "low": "Low",
+              "medium": "Medium",
+              "high": "High",
+              "auto": "Auto",
+              "low_continuous": "Low continuous",
+              "medium_continuous": "Medium continuous",
+              "high_continuous": "High continuous",
+              "auto_continuous": "Auto continuous"
+            }
+          }
+        }
+      }
+    }
+  }
+}

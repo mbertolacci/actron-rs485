@@ -1,0 +1,23 @@
+{
+  "entity": {
+    "climate": {
+      "main": {
+        "state_attributes": {
+          "fan_mode": {
+            "default": "mdi:fan",
+            "state": {
+              "low": "mdi:fan-speed-1",
+              "medium": "mdi:fan-speed-2",
+              "high": "mdi:fan-speed-3",
+              "auto": "mdi:fan-auto",
+              "low_continuous": "mdi:fan-clock",
+              "medium_continuous": "mdi:fan-clock",
+              "high_continuous": "mdi:fan-clock",
+              "auto_continuous": "mdi:fan-auto"
+            }
+          }
+        }
+      }
+    }
+  }
+}

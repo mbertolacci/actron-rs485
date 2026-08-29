@@ -3,13 +3,19 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 
-from .commands import set_zone_mask_command, set_zone_on_command
-from .models import DecodedFrame, Frame
+from .commands import (
+    set_fan_mode_command,
+    set_master_setpoint_command,
+    set_operating_mode_command,
+    set_zone_mask_command,
+    set_zone_on_command,
+)
+from .models import DecodedFrame, FanMode, Frame, OperatingMode
 from .protocol import FrameDecoder, decode_frame
 
 
 class ActronTcpClient:
-    """Async read-only TCP client for an Ethernet-to-RS485 bridge."""
+    """Async TCP client for an Ethernet-to-RS485 bridge."""
 
     def __init__(
         self,
@@ -69,6 +75,15 @@ class ActronTcpClient:
 
     async def set_zone_on(self, current_mask: int, zone: int, on: bool) -> None:
         await self.write(set_zone_on_command(current_mask, zone, on))
+
+    async def set_master_setpoint(self, temperature: float) -> None:
+        await self.write(set_master_setpoint_command(temperature))
+
+    async def set_fan_mode(self, fan_mode: FanMode | str) -> None:
+        await self.write(set_fan_mode_command(fan_mode))
+
+    async def set_operating_mode(self, mode: OperatingMode | str | int) -> None:
+        await self.write(set_operating_mode_command(mode))
 
     async def __aenter__(self) -> ActronTcpClient:
         await self.connect()

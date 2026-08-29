@@ -1,6 +1,20 @@
 import unittest
 
-from actron_rs485_tcp.commands import set_zone_mask_command, set_zone_on_command, zones_to_mask
+from actron_rs485_tcp import ActronController
+from actron_rs485_tcp.commands import (
+    master_to_zone_from_state,
+    set_continuous_fan_command,
+    set_fan_mode_command,
+    set_master_setpoint_command,
+    set_operating_mode_command,
+    set_power_command,
+    set_zone_mask_command,
+    set_zone_on_command,
+    set_zone_setpoint_custom_command,
+    set_zone_setpoint_spoof_command,
+    zones_to_mask,
+)
+from actron_rs485_tcp.models import FanMode, OperatingMode
 from actron_rs485_tcp.protocol import FrameDecoder, decode_frame
 
 
@@ -16,11 +30,42 @@ CAPTURE_PREFIX = bytes.fromhex(
 
 
 class ProtocolTest(unittest.TestCase):
+    def test_public_controller_imports(self) -> None:
+        self.assertIs(ActronController.__name__, "ActronController")
+
     def test_zone_command_generation(self) -> None:
         self.assertEqual(zones_to_mask((True, True, False, False, False, True, False, False)), 0x23)
         self.assertEqual(set_zone_mask_command(0x27), bytes.fromhex("3d 27"))
         self.assertEqual(set_zone_on_command(0x23, zone=3, on=True), bytes.fromhex("3d 27"))
         self.assertEqual(set_zone_on_command(0x27, zone=3, on=False), bytes.fromhex("3d 23"))
+
+    def test_core_command_generation(self) -> None:
+        self.assertEqual(set_master_setpoint_command(19.5), bytes.fromhex("3a 27"))
+        self.assertEqual(set_operating_mode_command(OperatingMode.HEAT), bytes.fromhex("3c 09"))
+        self.assertEqual(set_operating_mode_command("heat"), bytes.fromhex("3c 09"))
+        self.assertEqual(set_operating_mode_command(OperatingMode.COOL), bytes.fromhex("3c 0a"))
+        self.assertEqual(set_operating_mode_command(OperatingMode.AUTO), bytes.fromhex("3c 0c"))
+        self.assertEqual(set_power_command(OperatingMode.OFF_HEAT, True), bytes.fromhex("3c 09"))
+        self.assertEqual(set_power_command(OperatingMode.HEAT, False), bytes.fromhex("3c 01"))
+        self.assertIsNone(set_power_command(OperatingMode.OFF_HEAT, False))
+
+    def test_fan_command_generation(self) -> None:
+        self.assertEqual(set_fan_mode_command(FanMode.LOW), bytes.fromhex("3b 01"))
+        self.assertEqual(set_fan_mode_command(FanMode.MEDIUM), bytes.fromhex("3b 02"))
+        self.assertEqual(set_fan_mode_command(FanMode.HIGH), bytes.fromhex("3b 03"))
+        self.assertEqual(set_fan_mode_command(FanMode.ESP), bytes.fromhex("3b 04"))
+        self.assertEqual(set_fan_mode_command("auto"), bytes.fromhex("3b 04"))
+        self.assertEqual(set_fan_mode_command(FanMode.ESP_CONTINUOUS), bytes.fromhex("3b 08"))
+        self.assertEqual(set_continuous_fan_command(FanMode.ESP, True), bytes.fromhex("3b 08"))
+        self.assertEqual(set_continuous_fan_command(FanMode.ESP_CONTINUOUS, False), bytes.fromhex("3b 04"))
+
+    def test_zone_setpoint_command_generation(self) -> None:
+        self.assertEqual(set_zone_setpoint_custom_command(2, 21.5, True), bytes.fromhex("3f 02 2b 01"))
+
+        master_to_zone = decode_frame(FrameDecoder().feed(CAPTURE_PREFIX)[2]).payload
+        assert master_to_zone is not None
+        self.assertEqual(master_to_zone_from_state(master_to_zone), bytes.fromhex("82 cb d4 a3 2b 2b e5"))
+        self.assertEqual(set_zone_setpoint_spoof_command(master_to_zone, 21.0), bytes.fromhex("82 cb d4 aa 2a 2a e0"))
 
     def test_decoder_splits_known_frames(self) -> None:
         decoder = FrameDecoder()

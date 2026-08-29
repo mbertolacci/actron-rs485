@@ -24,10 +24,48 @@ PYTHONPATH=src python -m actron_rs485_tcp.cli --host 192.168.2.200 --port 4196
 
 The command prints one JSON object per decoded frame.
 
-## Writing
+## High-Level API
 
-Writing is intentionally low-level at this stage. The first verified write is
-the native zone on/off command:
+Use `ActronController` for applications. It keeps a background reader running,
+stores the latest decoded state, and schedules writes after a bus cycle
+boundary.
+
+```python
+from actron_rs485_tcp import ActronController, FanMode, OperatingMode
+
+async with ActronController("192.168.2.200", 4196) as actron:
+    state = await actron.wait_for_state()
+    await actron.set_power(True)
+    await actron.set_operating_mode(OperatingMode.HEAT)
+    await actron.set_master_setpoint(20.5)
+    await actron.set_fan_mode(FanMode.ESP)
+    await actron.set_continuous_fan(False)
+    await actron.set_zone_on(3, True)
+```
+
+Modes and fan modes can also be passed as strings, for example
+`set_mode("heat")` and `set_fan_mode("auto")`.
+
+Available high-level controls:
+
+- `set_power(on)`
+- `set_operating_mode(mode)` / `set_mode(mode)`
+- `set_heat()`, `set_cool()`, `set_auto()`, `set_fan_only()`
+- `set_master_setpoint(temperature)` / `set_temperature(temperature)`
+- `set_fan_mode(fan_mode)` / `set_fan_speed(fan_mode)`
+- `set_continuous_fan(on)`
+- `set_zone_mask(mask)`
+- `set_zone_on(zone, on)`
+- `set_zone_setpoint_custom(zone, temperature, adjust_master=False)`
+- `set_zone_setpoint_spoof(zone, temperature)`
+
+`set_zone_setpoint_spoof()` is experimental and only useful for Ultima-style
+zone setpoint behavior. It regenerates the last observed master-to-zone frame
+with min/current/max setpoint fields forced to the requested temperature.
+
+## Low-Level Writing
+
+The first verified write is the native zone on/off command:
 
 ```python
 from actron_rs485_tcp import ActronTcpClient, set_zone_on_command
@@ -39,5 +77,6 @@ async with ActronTcpClient("192.168.2.200", 4196) as client:
     await client.write(payload)
 ```
 
-For real control loops, schedule writes during the quiet period between bus
-cycles. The initial manual test sent after an `E0` frame and a short delay.
+For direct writes, schedule commands during the quiet period between bus
+cycles. The high-level controller waits for an `E0` frame and then delays
+briefly before writing.

@@ -59,6 +59,15 @@ class FanMode(Enum):
             0b0010: cls.HIGH,
         }.get(value, cls.UNKNOWN)
 
+    @property
+    def is_continuous(self) -> bool:
+        return self in {
+            FanMode.LOW_CONTINUOUS,
+            FanMode.MEDIUM_CONTINUOUS,
+            FanMode.HIGH_CONTINUOUS,
+            FanMode.ESP_CONTINUOUS,
+        }
+
 
 class ZoneMode(Enum):
     OFF = "off"
@@ -100,6 +109,23 @@ class SystemState:
     zone_setpoints: tuple[float, ...] | None = None
     raw_flags: tuple[int, int, int | None] | None = None
 
+    @property
+    def zone_mask(self) -> int:
+        mask = 0
+        for index, on in enumerate(self.zones_on):
+            if on:
+                mask |= 1 << index
+        return mask
+
+    @property
+    def on(self) -> bool:
+        return self.operating_mode in {
+            OperatingMode.FAN_ONLY,
+            OperatingMode.AUTO,
+            OperatingMode.COOL,
+            OperatingMode.HEAT,
+        }
+
 
 @dataclass(frozen=True)
 class MasterToZone:
@@ -112,6 +138,7 @@ class MasterToZone:
     compressor_mode: bool
     fan_mode: bool
     heating: bool
+    maybe_adjusting: bool
     compressor_active: bool
     damper_position: int
     checksum_ok: bool

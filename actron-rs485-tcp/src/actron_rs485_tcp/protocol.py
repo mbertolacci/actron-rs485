@@ -217,6 +217,7 @@ def decode_master_to_zone(data: bytes) -> MasterToZone:
         compressor_mode=bool(data[2] & 0b10000000),
         fan_mode=bool(data[4] & 0x80),
         heating=bool(data[3] & 0b10000000),
+        maybe_adjusting=bool(data[2] & 0b00000010),
         compressor_active=bool(data[5] & 0x80),
         damper_position=(data[2] & 0b00011100) >> 2,
         checksum_ok=checksum_ok(data),

@@ -15,6 +15,7 @@ from .entity import ActronRs485Entity
 ensure_local_library_path()
 
 from actron_rs485_tcp import CompressorMode, FanMode, OperatingMode, SystemState  # noqa: E402
+from actron_rs485_tcp.commands import with_continuous_fan  # noqa: E402
 
 ATTR_TEMPERATURE = "temperature"
 
@@ -153,7 +154,17 @@ class ActronRs485Climate(ActronRs485Entity, ClimateEntity):
         state = self._state
         if state is None:
             return None
-        return ACTRON_TO_FAN_MODE.get(state.fan_mode)
+        fan_mode = state.fan_mode
+        if state.continuous_fan:
+            try:
+                fan_mode = with_continuous_fan(fan_mode, True)
+            except KeyError:
+                pass
+        return ACTRON_TO_FAN_MODE.get(fan_mode)
+
+    @property
+    def assumed_state(self) -> bool:
+        return self.coordinator.climate_assumed
 
     async def async_turn_on(self) -> None:
         await self.coordinator.async_set_power(True)

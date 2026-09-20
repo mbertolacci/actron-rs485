@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
 from collections.abc import AsyncIterator
 
 from .commands import (
@@ -40,10 +41,13 @@ class ActronTcpClient:
         )
 
     async def close(self) -> None:
+        self._decoder = FrameDecoder()
         if self._writer is None:
+            self._reader = None
             return
         self._writer.close()
-        await self._writer.wait_closed()
+        with suppress(OSError, TimeoutError):
+            await asyncio.wait_for(self._writer.wait_closed(), timeout=2)
         self._reader = None
         self._writer = None
 

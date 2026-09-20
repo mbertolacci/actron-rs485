@@ -43,6 +43,7 @@ class ActronController:
         self._state_event = asyncio.Event()
         self._cycle_event = asyncio.Event()
         self._write_lock = asyncio.Lock()
+        self._connection_lock = asyncio.Lock()
 
     @property
     def latest_state(self) -> SystemState | None:
@@ -54,21 +55,40 @@ class ActronController:
         return None if state is None else state.zone_mask
 
     async def start(self) -> None:
+        async with self._connection_lock:
+            await self._start_unlocked()
+
+    async def _start_unlocked(self) -> None:
         if self._reader_task is not None and not self._reader_task.done():
             return
+        if self._reader_task is not None:
+            await self._consume_reader_result()
+            self._reader_task = None
+            await self.client.close()
         self._reader_task = None
         await self.client.connect()
         self._reader_task = asyncio.create_task(self._read_loop())
 
     async def stop(self) -> None:
+        async with self._connection_lock:
+            await self._stop_unlocked()
+
+    async def _stop_unlocked(self) -> None:
         if self._reader_task is not None:
             self._reader_task.cancel()
             try:
                 await self._reader_task
             except asyncio.CancelledError:
                 pass
+            except OSError:
+                pass
             self._reader_task = None
         await self.client.close()
+
+    async def reconnect(self) -> None:
+        async with self._connection_lock:
+            await self._stop_unlocked()
+            await self._start_unlocked()
 
     async def frames(self) -> AsyncIterator[DecodedFrame]:
         async for frame in self.client.decoded_frames():
@@ -94,14 +114,40 @@ class ActronController:
             raise TimeoutError("no Actron state frame received")
         return state
 
+    async def refresh_full_state(self, timeout: float = 8.0) -> SystemState:
+        """Wait for the next full system state frame from the bus."""
+
+        await self.start()
+        previous_state = self.state
+        try:
+            return await self._wait_for_full_state_after(previous_state, timeout)
+        except (OSError, TimeoutError):
+            await self.reconnect()
+            return await self._wait_for_full_state_after(self.state, timeout)
+
+    async def _wait_for_full_state_after(self, previous_state: SystemState | None, timeout: float) -> SystemState:
+        deadline = asyncio.get_running_loop().time() + timeout
+        while True:
+            self._state_event.clear()
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                raise TimeoutError("no full Actron state frame received")
+            await asyncio.wait_for(self._state_event.wait(), timeout=remaining)
+            if self.state is not None and self.state is not previous_state:
+                return self.state
+
     async def write_command(self, data: bytes, *, after_cycle: bool = True) -> None:
         await self.start()
         async with self._write_lock:
-            if after_cycle:
-                self._cycle_event.clear()
-                await asyncio.wait_for(self._cycle_event.wait(), timeout=10)
-                await asyncio.sleep(self.write_delay_after_cycle)
-            await self.client.write(data)
+            try:
+                if after_cycle:
+                    self._cycle_event.clear()
+                    await asyncio.wait_for(self._cycle_event.wait(), timeout=10)
+                    await asyncio.sleep(self.write_delay_after_cycle)
+                await self.client.write(data)
+            except (OSError, TimeoutError):
+                await self.reconnect()
+                raise
 
     async def set_power(self, on: bool) -> None:
         state = await self.wait_for_state()
@@ -176,6 +222,16 @@ class ActronController:
     async def _read_loop(self) -> None:
         async for frame in self.client.decoded_frames():
             self._remember(frame)
+
+    async def _consume_reader_result(self) -> None:
+        if self._reader_task is None:
+            return
+        try:
+            await self._reader_task
+        except asyncio.CancelledError:
+            pass
+        except OSError:
+            pass
 
     def _remember(self, decoded: DecodedFrame) -> None:
         payload = decoded.payload

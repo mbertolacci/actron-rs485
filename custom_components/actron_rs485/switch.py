@@ -36,6 +36,10 @@ class ActronRs485ZoneSwitch(ActronRs485Entity, SwitchEntity):
             return None
         return state.zones_on[self.zone - 1]
 
+    @property
+    def assumed_state(self) -> bool:
+        return self.coordinator.is_zone_assumed(self.zone)
+
     async def async_turn_on(self, **kwargs: object) -> None:
         await self.coordinator.async_set_zone_on(self.zone, True)
 

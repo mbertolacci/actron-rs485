@@ -11,6 +11,12 @@ TCP-to-RS485 bridge.
 Zones are always created so they can be renamed, assigned to areas, or disabled
 with Home Assistant's normal entity controls.
 
+Switches and climate controls display requests immediately. Rapid zone changes
+share a single write when they arrive before the same bus slot. Unrelated wall
+controller changes appear as soon as the AC reports them. If the AC still
+disagrees after two full reports following a write, the display returns to the
+reported value. Pending requests are discarded on disconnection.
+
 ## Configuration
 
 Add the integration from the Home Assistant UI and provide:
@@ -28,3 +34,8 @@ This repository currently keeps the Python protocol library in
 can load that sibling library during local development. If the library is later
 published to PyPI, the integration manifest should move to a normal package
 requirement.
+
+From the repository root, run the controller tests with
+`PYTHONPATH=actron-rs485-tcp/src python -m unittest discover -s actron-rs485-tcp/tests`.
+With Home Assistant installed, run the entity tests with
+`python -m unittest discover -s tests`. Both suites run without the physical AC.

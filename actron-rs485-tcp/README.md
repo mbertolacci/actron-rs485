@@ -46,6 +46,23 @@ async with ActronController("192.168.2.200", 4196) as actron:
 Modes and fan modes can also be passed as strings, for example
 `set_mode("heat")` and `set_fan_mode("auto")`.
 
+### Rapid changes
+
+Concurrent calls for the same control share a transmission until the next
+write slot. Each caller waits for the write to complete. For example, to
+change two zones with one mask, use
+`await asyncio.gather(actron.set_zone_on(3, True), actron.set_zone_on(2, False))`.
+The mask includes pending zone changes and the latest reports for untouched
+zones. The latest temperature, mode or fan request wins within its group.
+Different groups use separate bus cycles.
+
+`state` holds the latest full report. `desired_state` overlays pending changes.
+Assign a synchronous, zero-argument callback to `on_state_change` to receive
+updates on the event loop. Check `zone_pending(zone)` and `climate_pending`
+to distinguish requested values from confirmed ones. Each change clears on
+a matching full report after transmission or after two full reports.
+Disconnects discard outstanding changes.
+
 Available high-level controls:
 
 - `set_power(on)`

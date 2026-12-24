@@ -4,7 +4,6 @@ from collections.abc import Iterable
 
 from .models import FanMode, MasterToZone, OperatingMode
 
-
 FAN_COMMAND_VALUES = {
     FanMode.LOW: 1,
     FanMode.MEDIUM: 2,
@@ -50,10 +49,13 @@ def set_operating_mode_command(mode: OperatingMode | str | int) -> bytes:
     return bytes((0x3C, int(mode)))
 
 
-def set_power_command(current_mode: OperatingMode | str | int, on: bool) -> bytes | None:
+def power_mode(current_mode: OperatingMode | str | int, on: bool) -> OperatingMode | None:
     current_mode = coerce_operating_mode(current_mode)
+    return OFF_TO_ON_MODE.get(current_mode) if on else ON_TO_OFF_MODE.get(current_mode)
 
-    next_mode = OFF_TO_ON_MODE.get(current_mode) if on else ON_TO_OFF_MODE.get(current_mode)
+
+def set_power_command(current_mode: OperatingMode | str | int, on: bool) -> bytes | None:
+    next_mode = power_mode(current_mode, on)
     if next_mode is None:
         return None
     return set_operating_mode_command(next_mode)
@@ -147,7 +149,7 @@ def coerce_fan_mode(fan_mode: FanMode | str) -> FanMode:
 
 
 def set_zone_setpoint_custom_command(zone: int, temperature: float, adjust_master: bool = False) -> bytes:
-    _validate_zone(zone)
+    validate_zone(zone)
     raw_temperature = _encode_half_degree(temperature, "zone setpoint")
     return bytes((0x3F, zone, raw_temperature, int(adjust_master)))
 
@@ -167,7 +169,7 @@ def master_to_zone_command(
     damper_position: int,
     maybe_adjusting: bool = False,
 ) -> bytes:
-    _validate_zone(zone)
+    validate_zone(zone)
     if not 0 <= damper_position <= 5:
         raise ValueError("damper position must be in the range 0..5")
 
@@ -234,7 +236,7 @@ def set_zone_mask_command(mask: int) -> bytes:
 
 
 def set_zone_on_command(current_mask: int, zone: int, on: bool) -> bytes:
-    _validate_zone(zone)
+    validate_zone(zone)
     if not 0 <= current_mask <= 0xFF:
         raise ValueError("current zone mask must fit in one byte")
 
@@ -265,6 +267,6 @@ def _ones_complement_checksum(data: bytes | bytearray) -> int:
     return (~sum(data)) & 0xFF
 
 
-def _validate_zone(zone: int) -> None:
+def validate_zone(zone: int) -> None:
     if not 1 <= zone <= 8:
         raise ValueError("zone must be in the range 1..8")
